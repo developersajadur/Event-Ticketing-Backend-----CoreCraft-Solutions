@@ -8,6 +8,7 @@ import {
 import status from 'http-status';
 import config from '../../config';
 import AppError from '../../helpers/AppError';
+import { scheduleBookingExpiry } from '../../jobs/expiry.queue';
 import prisma from '../../shared/prisma';
 import {
   assertPromoEligible,
@@ -236,6 +237,16 @@ const createBooking = async (userId: string, payload: ICreateBookingInput) => {
     { maxWait: 15000, timeout: 15000 },
   );
 
+  if (config.node_env !== 'test') {
+    const delayMs = config.reservation_ttl_minutes * 60 * 1000;
+    await scheduleBookingExpiry(booking.id, delayMs).catch((err) => {
+      console.error(
+        `Failed to enqueue expiry job for booking ${booking.id}:`,
+        err,
+      );
+    });
+  }
+
   return booking;
 };
 
@@ -392,11 +403,58 @@ const getMyBookings = async (userId: string) => {
   });
 };
 
+const expireBookingIfPending = async (bookingId: string): Promise<boolean> => {
+  return prisma.$transaction(
+    async (tx) => {
+      const rows = await tx.$queryRaw<LockedBookingRow[]>`
+        SELECT id, user_id, event_id, tier_id, promo_code_id, quantity, total_amount_cents, status, expires_at
+        FROM bookings
+        WHERE id = ${bookingId}
+        FOR UPDATE
+      `;
+
+      const locked = rows[0];
+      if (!locked || locked.status !== BookingStatus.PENDING) {
+        return false;
+      }
+
+      if (locked.expires_at.getTime() > Date.now()) {
+        return false;
+      }
+
+      await releasePendingHold(tx, locked, BookingStatus.EXPIRED);
+      return true;
+    },
+    { maxWait: 10000, timeout: 10000 },
+  );
+};
+
+const sweepExpiredBookings = async (): Promise<number> => {
+  const candidates = await prisma.booking.findMany({
+    where: {
+      status: BookingStatus.PENDING,
+      expiresAt: { lte: new Date() },
+    },
+    select: { id: true },
+    take: 100,
+  });
+
+  let expiredCount = 0;
+  for (const item of candidates) {
+    const didExpire = await expireBookingIfPending(item.id);
+    if (didExpire) expiredCount += 1;
+  }
+
+  return expiredCount;
+};
+
 export const BookingService = {
   createBooking,
   confirmBooking,
   cancelPendingBooking,
   getMyBookings,
+  expireBookingIfPending,
+  sweepExpiredBookings,
   releasePendingHold,
   bookingInclude,
 };
