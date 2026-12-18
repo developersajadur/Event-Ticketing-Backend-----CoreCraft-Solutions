@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { AuthRoutes } from '../modules/Auth/auth.route';
 import { EventRoutes } from '../modules/Event/event.route';
+import { PromoRoutes } from '../modules/Promo/promo.route';
 import { UserRoutes } from '../modules/User/user.route';
 
 const router = Router();
@@ -17,6 +18,10 @@ const moduleRoutes = [
   {
     path: '/events',
     route: EventRoutes,
+  },
+  {
+    path: '/promos',
+    route: PromoRoutes,
   },
 ];
 
