@@ -1,0 +1,150 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BUYER
+  ORGANIZER
+  ADMIN
+}
+
+enum EventStatus {
+  PUBLISHED
+  CANCELLED
+}
+
+enum TicketTierName {
+  VIP
+  REGULAR
+}
+
+enum DiscountType {
+  PERCENT
+  FIXED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  EXPIRED
+  CANCELLED
+  REFUNDED
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(BUYER)
+  isBlocked Boolean  @default(false) @map("is_blocked")
+  isDeleted Boolean  @default(false) @map("is_deleted")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  events     Event[]     @relation("OrganizerEvents")
+  promoCodes PromoCode[] @relation("CreatedPromos")
+  bookings   Booking[]
+
+  @@map("users")
+}
+
+model Event {
+  id            String      @id @default(uuid())
+  organizerId   String      @map("organizer_id")
+  title         String
+  description   String      @default("")
+  venue         String
+  venueCapacity Int         @map("venue_capacity")
+  startsAt      DateTime    @map("starts_at")
+  status        EventStatus @default(PUBLISHED)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  organizer  User         @relation("OrganizerEvents", fields: [organizerId], references: [id])
+  tiers      TicketTier[]
+  promoCodes PromoCode[]
+  bookings   Booking[]
+
+  @@index([status, startsAt])
+  @@index([organizerId])
+  @@map("events")
+}
+
+model TicketTier {
+  id            String         @id @default(uuid())
+  eventId       String         @map("event_id")
+  name          TicketTierName
+  priceCents    Int            @map("price_cents")
+  capacity      Int
+  soldCount     Int            @default(0) @map("sold_count")
+  reservedCount Int            @default(0) @map("reserved_count")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  event    Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@unique([eventId, name])
+  @@map("ticket_tiers")
+}
+
+model PromoCode {
+  id            String       @id @default(uuid())
+  code          String       @unique
+  eventId       String?      @map("event_id")
+  discountType  DiscountType @map("discount_type")
+  discountValue Int          @map("discount_value")
+  maxUses       Int          @map("max_uses")
+  usedCount     Int          @default(0) @map("used_count")
+  expiresAt     DateTime?    @map("expires_at")
+  isActive      Boolean      @default(true) @map("is_active")
+  createdById   String       @map("created_by_id")
+  createdAt     DateTime     @default(now()) @map("created_at")
+  updatedAt     DateTime     @updatedAt @map("updated_at")
+
+  event     Event?    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdBy User      @relation("CreatedPromos", fields: [createdById], references: [id])
+  bookings  Booking[]
+
+  @@index([eventId])
+  @@map("promo_codes")
+}
+
+model Booking {
+  id                String        @id @default(uuid())
+  userId            String        @map("user_id")
+  eventId           String        @map("event_id")
+  tierId            String        @map("tier_id")
+  promoCodeId       String?       @map("promo_code_id")
+  quantity          Int
+  unitPriceCents    Int           @map("unit_price_cents")
+  subtotalCents     Int           @map("subtotal_cents")
+  discountCents     Int           @default(0) @map("discount_cents")
+  totalAmountCents  Int           @map("total_amount_cents")
+  status            BookingStatus @default(PENDING)
+  expiresAt         DateTime      @map("expires_at")
+  confirmedAt       DateTime?     @map("confirmed_at")
+  refundedAt        DateTime?     @map("refunded_at")
+  refundedCents     Int           @default(0) @map("refunded_cents")
+  platformFeeCents  Int           @default(0) @map("platform_fee_cents")
+  organizerNetCents Int           @default(0) @map("organizer_net_cents")
+  refundReason      String?       @map("refund_reason")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  user      User       @relation(fields: [userId], references: [id])
+  event     Event      @relation(fields: [eventId], references: [id])
+  tier      TicketTier @relation(fields: [tierId], references: [id])
+  promoCode PromoCode? @relation(fields: [promoCodeId], references: [id])
+
+  @@index([status, expiresAt])
+  @@index([userId, createdAt])
+  @@index([eventId, status])
+  @@map("bookings")
+}
