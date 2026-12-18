@@ -1,8 +1,9 @@
-import { EventStatus, Prisma, Role } from '@prisma/client';
+import { BookingStatus, EventStatus, Prisma, Role } from '@prisma/client';
 import status from 'http-status';
 import { PrismaQueryBuilder } from '../../builders/PrismaQueryBuilder';
 import AppError from '../../helpers/AppError';
 import prisma from '../../shared/prisma';
+import { BookingService } from '../Booking/booking.service';
 import {
   ICreateEventInput,
   IListEventsQuery,
@@ -166,9 +167,104 @@ const updateEvent = async (
   return formatEventResponse(updated);
 };
 
+const cancelEvent = async (
+  eventId: string,
+  user: { id: string; role: Role },
+) => {
+  return prisma.$transaction(
+    async (tx) => {
+      const eventRows = await tx.$queryRaw<
+        Array<{ id: string; organizer_id: string; status: EventStatus }>
+      >`
+        SELECT id, organizer_id, status
+        FROM events
+        WHERE id = ${eventId}
+        FOR UPDATE
+      `;
+
+      const lockedEvent = eventRows[0];
+      if (!lockedEvent) {
+        throw new AppError(status.NOT_FOUND, 'Event not found');
+      }
+
+      if (lockedEvent.organizer_id !== user.id && user.role !== Role.ADMIN) {
+        throw new AppError(
+          status.FORBIDDEN,
+          'You do not have permission to cancel this event',
+        );
+      }
+
+      if (lockedEvent.status === EventStatus.CANCELLED) {
+        throw new AppError(status.CONFLICT, 'Event is already cancelled');
+      }
+
+      const bookings = await tx.$queryRaw<
+        Array<{
+          id: string;
+          tier_id: string;
+          promo_code_id: string | null;
+          quantity: number;
+          total_amount_cents: number;
+          status: BookingStatus;
+        }>
+      >`
+        SELECT id, tier_id, promo_code_id, quantity, total_amount_cents, status
+        FROM bookings
+        WHERE event_id = ${eventId} AND status IN ('PENDING', 'CONFIRMED')
+        FOR UPDATE
+      `;
+
+      let expiredPendingCount = 0;
+      let refundedBookingsCount = 0;
+      const now = new Date();
+
+      for (const b of bookings) {
+        if (b.status === BookingStatus.PENDING) {
+          await BookingService.releasePendingHold(tx, b, BookingStatus.EXPIRED);
+          expiredPendingCount += 1;
+        } else if (b.status === BookingStatus.CONFIRMED) {
+          await tx.ticketTier.update({
+            where: { id: b.tier_id },
+            data: { soldCount: { decrement: b.quantity } },
+          });
+          await tx.booking.update({
+            where: { id: b.id },
+            data: {
+              status: BookingStatus.REFUNDED,
+              refundedAt: now,
+              refundedCents: b.total_amount_cents,
+              platformFeeCents: 0,
+              organizerNetCents: 0,
+              refundReason: 'Event cancelled by organizer',
+            },
+          });
+          refundedBookingsCount += 1;
+        }
+      }
+
+      const cancelledEvent = await tx.event.update({
+        where: { id: eventId },
+        data: { status: EventStatus.CANCELLED },
+        include: {
+          tiers: { orderBy: { name: 'asc' } },
+          organizer: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      return {
+        event: formatEventResponse(cancelledEvent),
+        refundedBookingsCount,
+        expiredPendingCount,
+      };
+    },
+    { maxWait: 15000, timeout: 15000 },
+  );
+};
+
 export const EventService = {
   createEvent,
   listEvents,
   getEventById,
   updateEvent,
+  cancelEvent,
 };

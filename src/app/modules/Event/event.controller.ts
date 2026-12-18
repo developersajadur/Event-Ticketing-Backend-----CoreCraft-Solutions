@@ -66,9 +66,28 @@ const updateEvent = catchAsync(async (req, res) => {
   });
 });
 
+const cancelEvent = catchAsync(async (req, res) => {
+  if (!req.user) {
+    throw new AppError(status.UNAUTHORIZED, 'Unauthorized');
+  }
+
+  const result = await EventService.cancelEvent(String(req.params.id), {
+    id: req.user.id,
+    role: req.user.role,
+  });
+
+  sendResponse(res, {
+    statusCode: status.OK,
+    success: true,
+    message: 'Event cancelled and confirmed bookings refunded',
+    data: result,
+  });
+});
+
 export const EventController = {
   createEvent,
   listEvents,
   getEventById,
   updateEvent,
+  cancelEvent,
 };

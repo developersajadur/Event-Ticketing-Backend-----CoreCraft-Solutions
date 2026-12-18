@@ -73,9 +73,29 @@ const getMyBookings = catchAsync(async (req, res) => {
   });
 });
 
+const refundBooking = catchAsync(async (req, res) => {
+  if (!req.user) {
+    throw new AppError(status.UNAUTHORIZED, 'Unauthorized');
+  }
+
+  const result = await BookingService.refundBooking(
+    String(req.params.id),
+    { id: req.user.id, role: req.user.role },
+    req.body?.reason,
+  );
+
+  sendResponse(res, {
+    statusCode: status.OK,
+    success: true,
+    message: 'Booking refunded successfully',
+    data: result,
+  });
+});
+
 export const BookingController = {
   createBooking,
   confirmBooking,
   cancelBooking,
+  refundBooking,
   getMyBookings,
 };

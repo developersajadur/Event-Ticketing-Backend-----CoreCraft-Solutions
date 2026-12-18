@@ -34,4 +34,11 @@ router.post(
   BookingController.cancelBooking,
 );
 
+router.post(
+  '/:id/refund',
+  auth(Role.BUYER, Role.ORGANIZER, Role.ADMIN),
+  validateRequest(BookingValidation.refundBookingSchema),
+  BookingController.refundBooking,
+);
+
 export const BookingRoutes = router;

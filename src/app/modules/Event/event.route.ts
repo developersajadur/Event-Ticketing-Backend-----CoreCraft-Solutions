@@ -33,4 +33,11 @@ router.patch(
   EventController.updateEvent,
 );
 
+router.post(
+  '/:id/cancel',
+  auth(Role.ORGANIZER, Role.ADMIN),
+  validateRequest(EventValidation.getEventByIdSchema),
+  EventController.cancelEvent,
+);
+
 export const EventRoutes = router;

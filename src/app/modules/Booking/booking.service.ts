@@ -403,6 +403,96 @@ const getMyBookings = async (userId: string) => {
   });
 };
 
+const refundBooking = async (
+  bookingId: string,
+  user: { id: string; role: Role },
+  reason?: string,
+) => {
+  return prisma.$transaction(
+    async (tx) => {
+      const rows = await tx.$queryRaw<LockedBookingRow[]>`
+        SELECT id, user_id, event_id, tier_id, promo_code_id, quantity, total_amount_cents, status, expires_at
+        FROM bookings
+        WHERE id = ${bookingId}
+        FOR UPDATE
+      `;
+
+      const locked = rows[0];
+      if (!locked) {
+        throw new AppError(status.NOT_FOUND, 'Booking not found');
+      }
+
+      if (locked.user_id !== user.id && user.role !== Role.ADMIN) {
+        throw new AppError(
+          status.FORBIDDEN,
+          'You do not have permission to refund this booking',
+        );
+      }
+
+      if (locked.status === BookingStatus.REFUNDED) {
+        throw new AppError(
+          status.CONFLICT,
+          'Booking has already been refunded',
+        );
+      }
+
+      if (locked.status !== BookingStatus.CONFIRMED) {
+        throw new AppError(
+          status.BAD_REQUEST,
+          `Only CONFIRMED bookings can be refunded (current status: ${locked.status})`,
+        );
+      }
+
+      const event = await tx.event.findUniqueOrThrow({
+        where: { id: locked.event_id },
+        select: { startsAt: true },
+      });
+
+      const hoursUntilStart =
+        (event.startsAt.getTime() - Date.now()) / (1000 * 60 * 60);
+
+      if (hoursUntilStart < 24) {
+        throw new AppError(
+          status.BAD_REQUEST,
+          'Self-service refunds are not allowed within 24 hours of event start',
+        );
+      }
+
+      const refundedCents =
+        hoursUntilStart > 48
+          ? locked.total_amount_cents
+          : Math.floor(locked.total_amount_cents * 0.5);
+
+      const retainedCents = locked.total_amount_cents - refundedCents;
+      const { platformFeeCents, organizerNetCents } =
+        computePlatformSplit(retainedCents);
+
+      // Lock tier and release seats back to inventory; promo usage is intentionally NOT restored on confirmed refunds
+      await tx.$queryRaw`
+        SELECT id FROM ticket_tiers WHERE id = ${locked.tier_id} FOR UPDATE
+      `;
+      await tx.ticketTier.update({
+        where: { id: locked.tier_id },
+        data: { soldCount: { decrement: locked.quantity } },
+      });
+
+      return tx.booking.update({
+        where: { id: bookingId },
+        data: {
+          status: BookingStatus.REFUNDED,
+          refundedAt: new Date(),
+          refundedCents,
+          platformFeeCents,
+          organizerNetCents,
+          refundReason: reason ?? null,
+        },
+        include: bookingInclude,
+      });
+    },
+    { maxWait: 10000, timeout: 10000 },
+  );
+};
+
 const expireBookingIfPending = async (bookingId: string): Promise<boolean> => {
   return prisma.$transaction(
     async (tx) => {
@@ -452,6 +542,7 @@ export const BookingService = {
   createBooking,
   confirmBooking,
   cancelPendingBooking,
+  refundBooking,
   getMyBookings,
   expireBookingIfPending,
   sweepExpiredBookings,
