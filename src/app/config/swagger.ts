@@ -163,7 +163,8 @@ const swaggerDefinition = {
     '/api/auth/login': {
       post: {
         tags: ['Auth'],
-        summary: 'Authenticate and receive JWT token',
+        summary:
+          'Authenticate and receive accessToken + httpOnly refreshToken cookie',
         requestBody: {
           required: true,
           content: {
@@ -173,8 +174,30 @@ const swaggerDefinition = {
           },
         },
         responses: {
-          '200': { description: 'Authenticated with JWT token' },
+          '200': {
+            description: 'Authenticated with accessToken and refresh cookie',
+          },
           '401': { description: 'Invalid credentials' },
+        },
+      },
+    },
+    '/api/auth/refresh': {
+      post: {
+        tags: ['Auth'],
+        summary:
+          'Rotate refreshToken cookie and issue a fresh short-lived accessToken',
+        responses: {
+          '200': { description: 'Fresh accessToken issued' },
+          '401': { description: 'Missing, invalid, or expired refresh token' },
+        },
+      },
+    },
+    '/api/auth/logout': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Clear httpOnly refreshToken cookie',
+        responses: {
+          '200': { description: 'Logged out' },
         },
       },
     },

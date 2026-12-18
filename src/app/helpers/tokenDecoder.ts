@@ -18,5 +18,5 @@ export const tokenDecoder = (req: Request) => {
   if (!token) {
     throw new AppError(status.UNAUTHORIZED, 'You Are Not Authorized');
   }
-  return jwtHelpers.verifyToken(token, config.jwt_token_secret);
+  return jwtHelpers.verifyToken(token, config.jwt_access_secret);
 };

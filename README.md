@@ -16,7 +16,7 @@ Concurrency-safe event ticketing API built with **Node.js, TypeScript, Express, 
   - `< 24 hours` before event start: **no self-service refund**
   - Organizer event cancellation: **100% refund** for all confirmed bookings regardless of timing
 - **Organizer Earnings Summary:** Real-time per-event and aggregate reporting of sold/reserved/available tickets, gross revenue, refunds, 10% platform fee, and net payout.
-- **Role-Based Auth, Validation & Docs:** JWT authentication (`BUYER`, `ORGANIZER`, `ADMIN`), Zod request validation, Swagger/OpenAPI UI at `/api-docs`, ESLint + Prettier, and Vitest + Supertest integration tests.
+- **Role-Based Auth, Validation & Docs:** Dual-token JWT auth (short-lived `accessToken` + `httpOnly` `refreshToken` rotation via `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET`) with roles (`BUYER`, `ORGANIZER`, `ADMIN`), Zod request validation, Swagger/OpenAPI UI at `/api-docs`, ESLint + Prettier, and Vitest + Supertest integration tests.
 
 ---
 

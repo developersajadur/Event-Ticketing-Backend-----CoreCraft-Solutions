@@ -44,9 +44,14 @@ async function main() {
     });
 
     const buyerToken = jwtHelpers.createToken(
-      { id: buyer.id, email: buyer.email, role: buyer.role },
-      config.jwt_token_secret,
-      config.jwt_token_expires_in,
+      {
+        id: buyer.id,
+        email: buyer.email,
+        role: buyer.role,
+        tokenType: 'access',
+      },
+      config.jwt_access_secret,
+      config.jwt_access_expires_in,
     );
 
     const event = await prisma.event.create({

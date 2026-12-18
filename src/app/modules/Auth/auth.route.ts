@@ -20,6 +20,14 @@ router.post(
   AuthController.loginUser,
 );
 
+router.post(
+  '/refresh',
+  validateRequest(AuthValidation.RefreshSchema),
+  AuthController.refreshToken,
+);
+
+router.post('/logout', AuthController.logoutUser);
+
 router.get('/me', auth(), AuthController.getMe);
 
 export const AuthRoutes = router;

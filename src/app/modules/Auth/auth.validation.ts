@@ -18,7 +18,16 @@ const RegisterSchema = z.object({
   }),
 });
 
+const RefreshSchema = z.object({
+  body: z
+    .object({
+      refreshToken: z.string().min(1).optional(),
+    })
+    .optional(),
+});
+
 export const AuthValidation = {
   LoginSchema,
   RegisterSchema,
+  RefreshSchema,
 };

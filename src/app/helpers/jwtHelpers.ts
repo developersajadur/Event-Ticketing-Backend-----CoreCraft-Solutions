@@ -3,10 +3,11 @@ import jwt, { Secret, SignOptions } from 'jsonwebtoken';
 import AppError from './AppError';
 import { Role } from '@prisma/client';
 
-interface CustomPayload {
+export interface CustomPayload {
   id: string;
   role: Role;
   email: string;
+  tokenType?: 'access' | 'refresh';
 }
 
 const createToken = (

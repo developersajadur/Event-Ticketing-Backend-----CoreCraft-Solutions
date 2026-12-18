@@ -29,9 +29,9 @@ export async function createTestUser(params: {
   });
 
   const token = jwtHelpers.createToken(
-    { id: user.id, email: user.email, role: user.role },
-    config.jwt_token_secret,
-    config.jwt_token_expires_in,
+    { id: user.id, email: user.email, role: user.role, tokenType: 'access' },
+    config.jwt_access_secret,
+    config.jwt_access_expires_in,
   );
 
   return { user, token };

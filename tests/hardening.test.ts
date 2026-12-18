@@ -2,7 +2,7 @@ import { EventStatus, Role, TicketTierName } from '@prisma/client';
 import express from 'express';
 import request from 'supertest';
 import app from '../src/app';
-import { parseEnv } from '../src/app/config';
+import { DEV_DEFAULT_REFRESH_SECRET, parseEnv } from '../src/app/config';
 import { closeExpiryQueue, getExpiryQueue } from '../src/app/jobs/expiry.queue';
 import { startExpiryWorker } from '../src/app/jobs/expiry.worker';
 import { closeRedis, getRedisClient } from '../src/app/jobs/redis';
@@ -114,7 +114,7 @@ describe('Review Hardening & Edge Cases', () => {
     expect(invalidJwt.status).toBe(401);
   });
 
-  it('rejects missing or default JWT_TOKEN_SECRET when NODE_ENV is production', () => {
+  it('rejects missing or default JWT_ACCESS_SECRET / JWT_REFRESH_SECRET when NODE_ENV is production', () => {
     expect(() =>
       parseEnv({
         NODE_ENV: 'production',
@@ -126,14 +126,25 @@ describe('Review Hardening & Edge Cases', () => {
       parseEnv({
         NODE_ENV: 'production',
         DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/db',
-        JWT_TOKEN_SECRET: 'dev-event-ticketing-jwt-secret-key-2026-corecraft',
+        JWT_ACCESS_SECRET: 'super-strong-production-access-secret-32c',
+        JWT_REFRESH_SECRET: DEV_DEFAULT_REFRESH_SECRET,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      parseEnv({
+        NODE_ENV: 'production',
+        DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/db',
+        JWT_ACCESS_SECRET: 'same-secret-used-for-both-tokens-32c',
+        JWT_REFRESH_SECRET: 'same-secret-used-for-both-tokens-32c',
       }),
     ).toThrow();
 
     const ok = parseEnv({
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://postgres:postgres@localhost:5432/db',
-      JWT_TOKEN_SECRET: 'super-strong-production-secret-32-chars!',
+      JWT_ACCESS_SECRET: 'super-strong-production-access-secret-32c',
+      JWT_REFRESH_SECRET: 'super-strong-production-refresh-secret-32c',
     });
     expect(ok.node_env).toBe('production');
   });

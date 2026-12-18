@@ -11,6 +11,7 @@ export interface ITokenUser {
   email: string;
   role: Role;
   id: string;
+  tokenType?: 'access' | 'refresh';
   iat?: number;
   exp?: number;
 }
@@ -46,8 +47,12 @@ const auth = (...roles: Role[]) => {
 
       const verifiedUser = jwtHelpers.verifyToken(
         token,
-        config.jwt_token_secret as Secret,
+        config.jwt_access_secret as Secret,
       ) as ITokenUser;
+
+      if (verifiedUser.tokenType !== 'access') {
+        throw new AppError(httpStatus.UNAUTHORIZED, 'Invalid access token');
+      }
 
       const user = await prisma.user.findUnique({
         where: { id: verifiedUser.id },
