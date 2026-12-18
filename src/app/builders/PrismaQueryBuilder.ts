@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-interface QueryOptions<T> {
+interface QueryOptions {
   model: {
-    findMany: (args: any) => Promise<T[]>;
+    findMany: (args: any) => Promise<any[]>;
     count: (args: any) => Promise<number>;
   };
   where?: any;
@@ -26,7 +26,7 @@ export async function PrismaQueryBuilder<T>({
   page = 1,
   limit = 10,
   softDelete = false,
-}: QueryOptions<T>) {
+}: QueryOptions) {
   const skip = (page - 1) * limit;
 
   let searchFilter = {};
@@ -59,7 +59,7 @@ export async function PrismaQueryBuilder<T>({
   ]);
 
   return {
-    data,
+    data: data as T[],
     meta: {
       page,
       limit,

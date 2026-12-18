@@ -1,4 +1,4 @@
-import { Role } from '@prisma/client';
+import { Role, User } from '@prisma/client';
 import status from 'http-status';
 import { PrismaQueryBuilder } from '../../builders/PrismaQueryBuilder';
 import AppError from '../../helpers/AppError';
@@ -72,7 +72,7 @@ const getAllUsersFromDb = async (query: {
   limit?: number;
   search?: string;
 }) => {
-  const result = await PrismaQueryBuilder({
+  const result = await PrismaQueryBuilder<User>({
     model: prisma.user,
     searchFields: ['name', 'email'],
     search: query.search ?? '',
