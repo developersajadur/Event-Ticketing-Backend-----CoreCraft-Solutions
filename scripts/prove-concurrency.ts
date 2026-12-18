@@ -9,6 +9,7 @@ import { Role, TicketTierName } from '@prisma/client';
 import app from '../src/app';
 import config from '../src/app/config';
 import { jwtHelpers } from '../src/app/helpers/jwtHelpers';
+import { closeExpiryQueue } from '../src/app/jobs/expiry.queue';
 import { closeRedis } from '../src/app/jobs/redis';
 import prisma from '../src/app/shared/prisma';
 
@@ -129,6 +130,7 @@ async function main() {
     });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await closeExpiryQueue();
     await closeRedis();
     await prisma.$disconnect();
   }
