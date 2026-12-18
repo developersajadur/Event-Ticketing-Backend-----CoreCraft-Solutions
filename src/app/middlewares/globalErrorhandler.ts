@@ -1,24 +1,41 @@
 import { ErrorRequestHandler } from 'express';
+import { Prisma } from '@prisma/client';
+import status from 'http-status';
+import { ZodError } from 'zod';
 import { TErrorSources } from '../globalTypes/error.type';
 import config from '../config';
-import { ZodError } from 'zod';
 import handleZodError from '../errors/handleZodError';
+import AppError from '../helpers/AppError';
 
-const globalErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
-  let statusCode = err.statusCode || 500;
-  let message = err.message || 'Internal Server Error';
+const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  let statusCode = err instanceof AppError ? err.statusCode : 500;
+  let message = err?.message || 'Internal Server Error';
   let errorSources: TErrorSources = [
     {
       path: '',
-      message: 'Something went wrong',
+      message,
     },
   ];
 
   if (err instanceof ZodError) {
     const simplifiedError = handleZodError(err);
-    statusCode = simplifiedError?.statusCode;
-    message = simplifiedError?.message;
-    errorSources = simplifiedError?.errorSources;
+    statusCode = simplifiedError.statusCode;
+    message = simplifiedError.message;
+    errorSources = simplifiedError.errorSources;
+  } else if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === 'P2002') {
+      statusCode = status.CONFLICT;
+      message = 'Duplicate value violates unique constraint';
+      errorSources = [{ path: '', message }];
+    } else if (err.code === 'P2025') {
+      statusCode = status.NOT_FOUND;
+      message = 'Requested resource was not found';
+      errorSources = [{ path: '', message }];
+    }
+  } else if (err instanceof AppError) {
+    statusCode = err.statusCode;
+    message = err.message;
+    errorSources = [{ path: '', message: err.message }];
   }
 
   res.status(statusCode).json({
@@ -26,8 +43,7 @@ const globalErrorHandler: ErrorRequestHandler = (err, req, res, next) => {
     statusCode,
     message,
     errorSources,
-    err,
-    stack: config.node_env === 'development' ? err?.stack : null,
+    ...(config.node_env === 'development' ? { stack: err?.stack } : {}),
   });
 };
 

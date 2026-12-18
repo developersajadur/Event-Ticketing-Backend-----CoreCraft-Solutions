@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface QueryOptions<T> {
   model: {
@@ -13,6 +12,7 @@ interface QueryOptions<T> {
   include?: any;
   page?: number;
   limit?: number;
+  softDelete?: boolean;
 }
 
 export async function PrismaQueryBuilder<T>({
@@ -25,6 +25,7 @@ export async function PrismaQueryBuilder<T>({
   include = undefined,
   page = 1,
   limit = 10,
+  softDelete = false,
 }: QueryOptions<T>) {
   const skip = (page - 1) * limit;
 
@@ -37,19 +38,25 @@ export async function PrismaQueryBuilder<T>({
     };
   }
 
+  const conditions: any[] = [where, searchFilter];
+  if (softDelete) {
+    conditions.unshift({ isDeleted: false });
+  }
+
   const combinedWhere = {
-    AND: [{ isDeleted: false }, where, searchFilter],
+    AND: conditions,
   };
 
-  const data = await model.findMany({
-    where: combinedWhere,
-    orderBy: { [sortField]: sortOrder },
-    include,
-    skip,
-    take: limit,
-  });
-
-  const total = await model.count({ where: combinedWhere });
+  const [data, total] = await Promise.all([
+    model.findMany({
+      where: combinedWhere,
+      orderBy: { [sortField]: sortOrder },
+      include,
+      skip,
+      take: limit,
+    }),
+    model.count({ where: combinedWhere }),
+  ]);
 
   return {
     data,
@@ -57,7 +64,7 @@ export async function PrismaQueryBuilder<T>({
       page,
       limit,
       total,
-      totalPages: Math.ceil(total / limit),
+      totalPage: Math.ceil(total / limit),
     },
   };
 }

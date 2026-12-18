@@ -1,9 +1,9 @@
-import { Router } from 'express';
-import validateRequest from '../../middlewares/validateRequest';
-import { UserValidation } from './user.validation';
-import { UserController } from './user.controller';
-import auth from '../../middlewares/auth';
 import { Role } from '@prisma/client';
+import { Router } from 'express';
+import auth from '../../middlewares/auth';
+import validateRequest from '../../middlewares/validateRequest';
+import { UserController } from './user.controller';
+import { UserValidation } from './user.validation';
 
 const router = Router();
 
@@ -13,13 +13,19 @@ router.post(
   UserController.createUserIntoDb,
 );
 
+router.get('/', auth(Role.ADMIN), UserController.getAllUsers);
+
 router.patch(
-  '/update',
-  auth(Role.user),
+  '/me',
+  auth(Role.BUYER, Role.ORGANIZER, Role.ADMIN),
   validateRequest(UserValidation.updateUserSchema),
   UserController.updateUserInDb,
 );
 
-router.get('/get-my-details', auth(), UserController.getUserWonDataById);
+router.get(
+  '/me',
+  auth(Role.BUYER, Role.ORGANIZER, Role.ADMIN),
+  UserController.getUserOwnDataById,
+);
 
 export const UserRoutes = router;

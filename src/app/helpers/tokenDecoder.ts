@@ -1,28 +1,22 @@
-/* eslint-disable no-unused-vars */
-/* eslint-disable @typescript-eslint/no-unused-vars */
-import jwt, { JwtPayload } from 'jsonwebtoken';
-import { Request, Response } from 'express';
+import { Request } from 'express';
 import status from 'http-status';
 import config from '../config';
 import { jwtHelpers } from './jwtHelpers';
 import AppError from './AppError';
+import { extractToken } from '../middlewares/auth';
 
 export type TJwtPayload = {
   id: string;
   email: string;
   role: string;
-  iat: number;
-  exp: number;
+  iat?: number;
+  exp?: number;
 };
 
 export const tokenDecoder = (req: Request) => {
-  const token = req.headers.authorization;
+  const token = extractToken(req);
   if (!token) {
     throw new AppError(status.UNAUTHORIZED, 'You Are Not Authorized');
   }
-  const decoded = jwtHelpers.verifyToken(
-    token as string,
-    config.jwt_token_secret as string,
-  );
-  return decoded;
+  return jwtHelpers.verifyToken(token, config.jwt_token_secret);
 };

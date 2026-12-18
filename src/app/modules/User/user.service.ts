@@ -1,56 +1,95 @@
-import { User } from '@prisma/client';
-import prisma from '../../shared/prisma';
-import AppError from '../../helpers/AppError';
+import { Role } from '@prisma/client';
 import status from 'http-status';
+import { PrismaQueryBuilder } from '../../builders/PrismaQueryBuilder';
+import AppError from '../../helpers/AppError';
 import { hashPassword } from '../../helpers/password';
+import prisma from '../../shared/prisma';
 import withoutPassword from './user.utils';
 
-const createUserIntoDb = async (payload: User) => {
-  const isExistUser = await prisma.user.findFirst({
+export interface ICreateUserInput {
+  name: string;
+  email: string;
+  password: string;
+}
+
+export interface IUpdateUserInput {
+  name?: string;
+}
+
+const createUserIntoDb = async (payload: ICreateUserInput) => {
+  const isExistUser = await prisma.user.findUnique({
     where: {
-      email: payload.email,
+      email: payload.email.toLowerCase(),
     },
   });
+
   if (isExistUser) {
     throw new AppError(status.CONFLICT, 'User with this email already exists');
   }
-  const hashed = await hashPassword(payload.password);
+
+  const hashedPassword = await hashPassword(payload.password);
 
   const result = await prisma.user.create({
     data: {
-      ...payload,
-      password: hashed,
+      name: payload.name.trim(),
+      email: payload.email.toLowerCase(),
+      password: hashedPassword,
+      role: Role.BUYER,
     },
   });
 
   return withoutPassword(result);
 };
 
-const updateUserInDb = async (userId: string, payload: Partial<User>) => {
+const updateUserInDb = async (userId: string, payload: IUpdateUserInput) => {
   const updatedUser = await prisma.user.update({
     where: { id: userId },
-    data: payload,
+    data: {
+      ...(payload.name !== undefined ? { name: payload.name.trim() } : {}),
+    },
   });
 
   return withoutPassword(updatedUser);
 };
 
-const getUserWonDataById = async (userId: string) => {
+const getUserOwnDataById = async (userId: string) => {
   const user = await prisma.user.findUnique({
-    where: { id: userId, isDeleted: false },
+    where: { id: userId },
   });
-  if (!user) {
+
+  if (!user || user.isDeleted) {
     throw new AppError(status.NOT_FOUND, 'User not found');
-  } else if (user.isBlocked) {
-    throw new AppError(status.FORBIDDEN, 'User is blocked');
-  } else if (user.id !== userId) {
-    throw new AppError(status.UNAUTHORIZED, 'Unauthorized access');
   }
+  if (user.isBlocked) {
+    throw new AppError(status.FORBIDDEN, 'User is blocked');
+  }
+
   return withoutPassword(user);
+};
+
+const getAllUsersFromDb = async (query: {
+  page?: number;
+  limit?: number;
+  search?: string;
+}) => {
+  const result = await PrismaQueryBuilder({
+    model: prisma.user,
+    searchFields: ['name', 'email'],
+    search: query.search ?? '',
+    page: query.page ?? 1,
+    limit: query.limit ?? 20,
+    softDelete: true,
+  });
+
+  return {
+    meta: result.meta,
+    data: result.data.map(withoutPassword),
+  };
 };
 
 export const UserService = {
   createUserIntoDb,
   updateUserInDb,
-  getUserWonDataById,
+  getUserOwnDataById,
+  getAllUsersFromDb,
 };

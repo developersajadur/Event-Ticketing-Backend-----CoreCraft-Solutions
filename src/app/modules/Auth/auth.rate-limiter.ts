@@ -1,16 +1,18 @@
 import { Request, Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import status from 'http-status';
+import config from '../../config';
 
 export const loginLimiter = rateLimit({
-  windowMs: 30 * 1000, // 30 seconds
-  max: 4, // limit each IP to 3 requests per window
-  handler: (req: Request, res: Response) => {
-    res.status(status.REQUESTED_RANGE_NOT_SATISFIABLE).json({
+  windowMs: 60 * 1000,
+  max: 20,
+  skip: () => config.node_env === 'test',
+  handler: (_req: Request, res: Response) => {
+    res.status(status.TOO_MANY_REQUESTS).json({
       success: false,
-      statusCode: status.REQUESTED_RANGE_NOT_SATISFIABLE,
+      statusCode: status.TOO_MANY_REQUESTS,
       message:
-        'Too many requests from this IP. Please try again after 30 seconds.',
+        'Too many login attempts from this IP. Please try again in 1 minute.',
     });
   },
 });

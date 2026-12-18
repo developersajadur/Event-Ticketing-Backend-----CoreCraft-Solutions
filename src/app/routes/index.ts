@@ -1,22 +1,17 @@
 import { Router } from 'express';
-import { UserRoutes } from '../modules/User/user.route';
 import { AuthRoutes } from '../modules/Auth/auth.route';
-import { ExpenseRoutes } from '../modules/Expense/expense.route';
+import { UserRoutes } from '../modules/User/user.route';
 
 const router = Router();
 
 const moduleRoutes = [
   {
-    path: '/users',
-    route: UserRoutes,
-  },
-  {
-    path: '/users/auth',
+    path: '/auth',
     route: AuthRoutes,
   },
   {
-    path: '/expenses',
-    route: ExpenseRoutes,
+    path: '/users',
+    route: UserRoutes,
   },
 ];
 
