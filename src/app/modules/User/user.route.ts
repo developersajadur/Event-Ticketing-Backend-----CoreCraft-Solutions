@@ -13,7 +13,12 @@ router.post(
   UserController.createUserIntoDb,
 );
 
-router.get('/', auth(Role.ADMIN), UserController.getAllUsers);
+router.get(
+  '/',
+  auth(Role.ADMIN),
+  validateRequest(UserValidation.listUsersSchema),
+  UserController.getAllUsers,
+);
 
 router.patch(
   '/me',

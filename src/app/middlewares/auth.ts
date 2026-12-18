@@ -19,10 +19,14 @@ export function extractToken(req: Request): string | null {
   const authHeader = req.headers.authorization;
   if (authHeader && typeof authHeader === 'string') {
     const trimmed = authHeader.trim();
-    if (trimmed.toLowerCase().startsWith('bearer ')) {
-      return trimmed.slice(7).trim();
+    if (/^bearer$/i.test(trimmed)) {
+      return null;
     }
-    return trimmed;
+    if (/^bearer\s+/i.test(trimmed)) {
+      const token = trimmed.replace(/^bearer\s+/i, '').trim();
+      return token || null;
+    }
+    return trimmed || null;
   }
 
   if (req.cookies?.token && typeof req.cookies.token === 'string') {

@@ -121,6 +121,32 @@ async function releasePendingHold(
 const createBooking = async (userId: string, payload: ICreateBookingInput) => {
   const booking = await prisma.$transaction(
     async (tx) => {
+      // Lock Event row FOR SHARE first so createBooking serializes cleanly against cancelEvent (FOR UPDATE)
+      const eventRows = await tx.$queryRaw<
+        Array<{ id: string; status: EventStatus; starts_at: Date }>
+      >`
+        SELECT id, status, starts_at
+        FROM events
+        WHERE id = ${payload.eventId}
+        FOR SHARE
+      `;
+
+      const event = eventRows[0];
+      if (!event) {
+        throw new AppError(status.NOT_FOUND, 'Event not found');
+      }
+
+      if (event.status !== EventStatus.PUBLISHED) {
+        throw new AppError(
+          status.CONFLICT,
+          'Event is cancelled and no longer accepting bookings',
+        );
+      }
+
+      if (event.starts_at.getTime() <= Date.now()) {
+        throw new AppError(status.BAD_REQUEST, 'Event has already started');
+      }
+
       // Deterministic lock order: TicketTier first, PromoCode second
       const tiers = await tx.$queryRaw<LockedTierRow[]>`
         SELECT id, event_id, price_cents, capacity, sold_count, reserved_count
@@ -135,26 +161,6 @@ const createBooking = async (userId: string, payload: ICreateBookingInput) => {
           status.NOT_FOUND,
           'Ticket tier not found for this event',
         );
-      }
-
-      const event = await tx.event.findUnique({
-        where: { id: payload.eventId },
-        select: { id: true, status: true, startsAt: true },
-      });
-
-      if (!event) {
-        throw new AppError(status.NOT_FOUND, 'Event not found');
-      }
-
-      if (event.status !== EventStatus.PUBLISHED) {
-        throw new AppError(
-          status.CONFLICT,
-          'Event is cancelled and no longer accepting bookings',
-        );
-      }
-
-      if (event.startsAt.getTime() <= Date.now()) {
-        throw new AppError(status.BAD_REQUEST, 'Event has already started');
       }
 
       const available = tier.capacity - tier.sold_count - tier.reserved_count;

@@ -22,6 +22,10 @@ export function startExpiryWorker(): Worker<ExpiryJobData> {
     );
   });
 
+  worker.on('error', (err) => {
+    console.error('Expiry worker error:', err.message);
+  });
+
   return worker;
 }
 

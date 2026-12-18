@@ -211,6 +211,7 @@ const cancelEvent = async (
         SELECT id, tier_id, promo_code_id, quantity, total_amount_cents, status
         FROM bookings
         WHERE event_id = ${eventId} AND status IN ('PENDING', 'CONFIRMED')
+        ORDER BY id
         FOR UPDATE
       `;
 

@@ -23,6 +23,9 @@ export function getExpiryQueue(): Queue<ExpiryJobData> {
         },
       },
     });
+    expiryQueue.on('error', (err) => {
+      console.error('Expiry queue error:', err.message);
+    });
   }
   return expiryQueue;
 }

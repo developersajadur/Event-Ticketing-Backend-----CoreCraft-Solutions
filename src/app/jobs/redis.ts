@@ -20,6 +20,9 @@ export function getRedisClient(): Redis {
       maxRetriesPerRequest: null,
       lazyConnect: true,
     });
+    redisClient.on('error', (err) => {
+      console.error('Redis client error:', err.message);
+    });
   }
   return redisClient;
 }

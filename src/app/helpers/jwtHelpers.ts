@@ -46,19 +46,21 @@ const verifyToken = (token: string, secret: Secret): CustomPayload => {
   try {
     const decoded = jwt.verify(token, secret) as CustomPayload;
     if (!decoded.id) {
-      throw new AppError(status.FORBIDDEN, 'Token missing essential fields');
+      throw new AppError(status.UNAUTHORIZED, 'Token missing essential fields');
     }
     return decoded;
   } catch (error) {
+    if (error instanceof AppError) {
+      throw error;
+    }
     const err = error as Error;
-    console.error('Token verification error:', err);
     if (err.name === 'JsonWebTokenError') {
-      throw new AppError(status.FORBIDDEN, 'Invalid token signature');
+      throw new AppError(status.UNAUTHORIZED, 'Invalid token');
     } else if (err.name === 'TokenExpiredError') {
-      throw new AppError(status.FORBIDDEN, 'Token expired');
+      throw new AppError(status.UNAUTHORIZED, 'Token expired');
     }
 
-    throw new AppError(status.FORBIDDEN, 'Forbidden');
+    throw new AppError(status.UNAUTHORIZED, 'Unauthorized');
   }
 };
 
